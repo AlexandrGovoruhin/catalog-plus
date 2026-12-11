@@ -72,6 +72,12 @@ function stars(rating, count) {
 function crumbs(items) {
   return `<div class="crumbs">${items.map((x, i) => `${i ? icon('chevron') : ''}${x.id ? `<button data-action="navigate" data-page="${x.page}" data-id="${x.id}">${esc(x.label)}</button>` : i === items.length - 1 ? `<span>${esc(x.label)}</span>` : `<button data-action="navigate" data-page="${x.page}">${esc(x.label)}</button>`}`).join('')}</div>`;
 }
+function cityList() {
+  return [...new Set(state.listings.map(l => l.city).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
+}
+function cityDatalist() {
+  return `<datalist id="city-list">${cityList().map(c => `<option value="${esc(c)}"></option>`).join('')}</datalist>`;
+}
 function categorySelect(selected) {
   return CATEGORIES.map(p => `<optgroup label="${p.name}">${p.children.map(c => `<option value="${c.id}" ${selected === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</optgroup>`).join('');
 }
@@ -148,7 +154,7 @@ function seedState() {
     charges: seedCharges(listings),
     pricing: defaultPricing(),
     sends: [],
-    ui: { page: 'home', id: null, query: '', sort: 'rating', city: '', theme: 'light', profitMode: 'day' }
+    ui: { page: 'home', id: null, query: '', sort: 'rating', city: '', cityCat: '', theme: 'light', profitMode: 'day' }
   };
 }
 function loadState() {
@@ -156,7 +162,7 @@ function loadState() {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const s = JSON.parse(raw);
-      s.ui = Object.assign({ page: 'home', id: null, query: '', sort: 'rating', city: '', theme: 'light', profitMode: 'day' }, s.ui || {});
+      s.ui = Object.assign({ page: 'home', id: null, query: '', sort: 'rating', city: '', cityCat: '', theme: 'light', profitMode: 'day' }, s.ui || {});
       s.pricing = Object.assign(defaultPricing(), s.pricing || {});
       if (!Array.isArray(s.sends)) s.sends = [];
       if (!Array.isArray(s.charges)) s.charges = [];
@@ -176,6 +182,7 @@ let state = loadState();
 let pendingConfirm = null;
 
 function go(page, id) {
+  if (state.ui.id !== (id || null)) state.ui.cityCat = '';
   state.ui.page = page;
   state.ui.id = id || null;
   state.ui.query = '';
@@ -207,6 +214,7 @@ function renderHeader() {
       <button class="nav-link ${p === 'home' ? 'active' : ''}" data-action="navigate" data-page="home">Главная</button>
       <button class="nav-link ${p === 'parent' && state.ui.id === 'shops' ? 'active' : ''}" data-action="navigate" data-page="parent" data-id="shops">Магазины</button>
       <button class="nav-link ${p === 'parent' && state.ui.id === 'services' ? 'active' : ''}" data-action="navigate" data-page="parent" data-id="services">Услуги</button>
+      <button class="nav-link ${p === 'cities' || p === 'city' ? 'active' : ''}" data-action="navigate" data-page="cities">Города</button>
       <button class="nav-link ${p === 'add' ? 'active' : ''}" data-action="navigate" data-page="add">Разместить рекламу</button>
     </nav>
     <form class="header-search" id="header-search-form">${icon('search')}<input id="header-search-input" placeholder="Поиск компаний и услуг..." value="${esc(state.ui.query)}"></form>
@@ -257,6 +265,9 @@ function viewHome() {
       <form class="hero-search" id="hero-search-form">${icon('search')}<input id="hero-search-input" placeholder="Например: ДНС, доставка, ремонт квартир..."><button class="btn btn-primary" type="submit">Найти</button></form>
       <div class="hero-tags">${['Бытовая техника', 'Доставка', 'Ремонт', 'ДНС', 'РБТ'].map(q => `<button data-action="tag-search" data-q="${q}">${q}</button>`).join('')}</div>
     </div></section>
+    <section class="section"><div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><div class="card-title">Поиск по городам</div><div class="card-hint">Найдите магазины и услуги в своём городе</div></div>
+      <form id="city-search-form" class="header-search" style="max-width:420px">${icon('pin')}<input list="city-list" name="city" placeholder="Например, Москва или Казань" required><button class="btn btn-primary btn-sm" type="submit">Найти</button></form>${cityDatalist()}
+      <div class="tags" style="width:100%;margin:0">${cityList().slice(0, 6).map(c => `<button class="tag" data-action="navigate" data-page="city" data-id="${esc(c)}">${esc(c)}</button>`).join('')}</div></div></section>
     <section class="section"><div class="section-head"><div><h2>Категории</h2><p>Выберите сферу — магазины, услуги, авто или недвижимость</p></div></div>${cats}</section>
     <section class="section"><div class="section-head"><div><h2>Популярные компании</h2><p>Высокий рейтинг и много отзывов</p></div><div class="spacer"></div><button class="btn btn-ghost btn-sm" data-action="navigate" data-page="search">Все компании ${icon('arrow')}</button></div><div class="list-grid">${popular.map(listingCard).join('')}</div></section>
     ${promoStrip()}
@@ -353,6 +364,30 @@ function viewSearch() {
   return `<div class="wrap">${crumbs([{ label: 'Главная', page: 'home' }, { label: 'Поиск' }])}
     <div class="section-head"><div><h2>${state.ui.query ? 'Результаты поиска' : 'Все компании'}</h2><p>${state.ui.query ? `По запросу «${esc(state.ui.query)}» найдено: ${list.length}` : `${list.length} компаний в каталоге`}</p></div><div class="spacer"></div><form class="header-search" style="max-width:320px" id="header-search-form">${icon('search')}<input id="header-search-input" value="${esc(state.ui.query)}"></form></div>
     ${list.length ? `<div class="list-grid">${list.map(listingCard).join('')}</div>` : '<div class="card empty"><strong>Ничего не найдено</strong>Попробуйте другой запрос или посмотрите категории.</div>'}
+  </div>`;
+}
+function viewCities() {
+  const cities = cityList();
+  const tiles = cities.map(c => {
+    const n = state.listings.filter(l => l.city === c).length;
+    return `<button class="cat-tile" data-action="navigate" data-page="city" data-id="${esc(c)}"><span class="cat-icon" style="background:var(--accent-soft);color:var(--accent)">${icon('pin')}</span><span style="min-width:0"><span class="nm">${esc(c)}</span><span class="cnt">${n} компаний</span></span></button>`;
+  }).join('');
+  return `<div class="wrap">${crumbs([{ label: 'Главная', page: 'home' }, { label: 'Города' }])}
+    <div class="section-head"><div><h2>Поиск по городам</h2><p>Выберите город — покажем все компании и рекламные объявления в нём</p></div></div>
+    <div class="card" style="margin-bottom:18px"><form id="city-search-form" class="header-search" style="max-width:460px">${icon('pin')}<input list="city-list" name="city" placeholder="Введите город: Москва, Казань..." required><button class="btn btn-primary btn-sm" type="submit">Найти</button></form>${cityDatalist()}
+      <div class="tags" style="margin:12px 0 0">${cities.slice(0, 6).map(c => `<button class="tag" data-action="navigate" data-page="city" data-id="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>
+    <div class="cat-grid">${tiles}</div>
+  </div>`;
+}
+function viewCity(city) {
+  let list = state.listings.filter(l => l.city === city);
+  const cats = [...new Set(list.map(l => l.category))];
+  if (state.ui.cityCat) list = list.filter(l => l.category === state.ui.cityCat);
+  return `<div class="wrap">${crumbs([{ label: 'Главная', page: 'home' }, { label: 'Города', page: 'cities' }, { label: city }])}
+    <div class="section-head"><div><h2>Компании в городе ${esc(city)}</h2><p>${list.length} объявлений${state.ui.cityCat ? ' · ' + esc(categoryName(state.ui.cityCat)) : ''}</p></div><div class="spacer"></div><button class="btn btn-primary btn-sm" data-action="navigate" data-page="add">${icon('plus')} Разместить рекламу</button></div>
+    <div class="filter-bar"><button class="chip ${!state.ui.cityCat ? 'active' : ''}" data-action="city-filter" data-cat="">Все категории</button>${cats.map(id => `<button class="chip ${state.ui.cityCat === id ? 'active' : ''}" data-action="city-filter" data-cat="${id}">${esc(categoryName(id))}</button>`).join('')}</div>
+    ${list.length ? `<div class="list-grid">${list.map(listingCard).join('')}</div>` : '<div class="card empty"><strong>В этом городе пока нет объявлений</strong>Разместите свою рекламу — она появится здесь.</div>'}
+    ${promoStrip('Реклама в городе ' + city)}
   </div>`;
 }
 function viewAdd() {
@@ -490,7 +525,7 @@ function render() {
   renderHeader();
   const views = {
     home: viewHome, parent: viewParent, category: viewCategory, listing: viewListing,
-    search: viewSearch, add: viewAdd, admin: viewAdmin
+    search: viewSearch, cities: viewCities, city: viewCity, add: viewAdd, admin: viewAdmin
   };
   const content = document.getElementById('content');
   content.innerHTML = (views[state.ui.page] || viewHome)(state.ui.id);
@@ -508,6 +543,7 @@ document.addEventListener('click', e => {
     case 'theme': state.ui.theme = state.ui.theme === 'dark' ? 'light' : 'dark'; saveState(); render(); break;
     case 'tag-search': state.ui.query = el.dataset.q; go('search'); document.getElementById('header-search-input').value = el.dataset.q; break;
     case 'sort': state.ui.sort = el.dataset.sort; render(); break;
+    case 'city-filter': state.ui.cityCat = el.dataset.cat; render(); break;
     case 'close-modal': closeModal(); break;
     case 'confirm': { const fn = pendingConfirm; closeModal(); if (fn) fn(); break; }
     case 'visit': {
@@ -563,6 +599,13 @@ document.addEventListener('submit', e => {
     state.ui.query = input.value.trim();
     if (!state.ui.query) { toast('Введите запрос', 'error'); return; }
     go('search');
+  }
+  if (f.id === 'city-search-form') {
+    e.preventDefault();
+    const city = String(new FormData(f).get('city') || '').trim();
+    if (!city) { toast('Введите город', 'error'); return; }
+    if (!cityList().some(c => c.toLowerCase() === city.toLowerCase())) { toast('Город не найден в каталоге', 'error'); return; }
+    go('city', cityList().find(c => c.toLowerCase() === city.toLowerCase()));
   }
   if (f.id === 'add-form') {
     e.preventDefault();
