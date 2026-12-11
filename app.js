@@ -127,7 +127,8 @@ function defaultPricing() {
 const SEED_SPENT = {
   dns: 84200, rbt: 51700, mvideo: 22400, technomir: 39800, citilink: 31200, gsmstore: 18600,
   remontpro: 45300, masterdoma: 12700, pampam: 68400, megafast: 34200, gruzexpress: 15900,
-  beautyline: 21300, smartkids: 27600, avtorepair: 11800, kvartirka: 9400
+  beautyline: 21300, smartkids: 27600, avtorepair: 11800, kvartirka: 9400,
+  chistota: 21600, domrabotnitsa: 9800, sadigradka: 15400, sadovnik: 7200, nanya: 6300, masterchas: 8100
 };
 function applySeedSpent(listings) {
   listings.forEach(l => { if (!l.spent && SEED_SPENT[l.id]) l.spent = SEED_SPENT[l.id]; });
@@ -173,6 +174,11 @@ function loadState() {
       if (!s.charges.length && s.listings.every(l => !l.spent)) {
         applySeedSpent(s.listings);
         s.charges = seedCharges(s.listings);
+      }
+      const missing = seedState().listings.filter(sl => !s.listings.some(l => l.id === sl.id));
+      if (missing.length) {
+        missing.forEach(sl => s.listings.push(sl));
+        s.charges.push(...seedCharges(missing));
       }
       if (!Array.isArray(s.pricing.tariffs) || !s.pricing.tariffs.length) s.pricing.tariffs = defaultPricing().tariffs;
       s.listings.forEach(l => { if (l.spent == null) l.spent = 0; if (l.calls == null) l.calls = 0; if (!l.tariff) l.tariff = 'base'; });
