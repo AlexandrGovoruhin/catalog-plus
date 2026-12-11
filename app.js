@@ -72,8 +72,12 @@ function stars(rating, count) {
 function crumbs(items) {
   return `<div class="crumbs">${items.map((x, i) => `${i ? icon('chevron') : ''}${x.id ? `<button data-action="navigate" data-page="${x.page}" data-id="${x.id}">${esc(x.label)}</button>` : i === items.length - 1 ? `<span>${esc(x.label)}</span>` : `<button data-action="navigate" data-page="${x.page}">${esc(x.label)}</button>`}`).join('')}</div>`;
 }
+function citiesOf(l) {
+  if (Array.isArray(l.cities) && l.cities.length) return l.cities;
+  return l.city ? [l.city] : [];
+}
 function cityList() {
-  return [...new Set(state.listings.map(l => l.city).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
+  return [...new Set(state.listings.flatMap(citiesOf))].sort((a, b) => a.localeCompare(b, 'ru'));
 }
 function cityDatalist() {
   return `<datalist id="city-list">${cityList().map(c => `<option value="${esc(c)}"></option>`).join('')}</datalist>`;
@@ -214,7 +218,6 @@ function renderHeader() {
       <button class="nav-link ${p === 'home' ? 'active' : ''}" data-action="navigate" data-page="home">Главная</button>
       <button class="nav-link ${p === 'parent' && state.ui.id === 'shops' ? 'active' : ''}" data-action="navigate" data-page="parent" data-id="shops">Магазины</button>
       <button class="nav-link ${p === 'parent' && state.ui.id === 'services' ? 'active' : ''}" data-action="navigate" data-page="parent" data-id="services">Услуги</button>
-      <button class="nav-link ${p === 'cities' || p === 'city' ? 'active' : ''}" data-action="navigate" data-page="cities">Города</button>
       <button class="nav-link ${p === 'add' ? 'active' : ''}" data-action="navigate" data-page="add">Разместить рекламу</button>
     </nav>
     <form class="header-search" id="header-search-form">${icon('search')}<input id="header-search-input" placeholder="Поиск компаний и услуг..." value="${esc(state.ui.query)}"></form>
@@ -231,6 +234,7 @@ function renderFooter() {
 /* ===== Карточка компании ===== */
 function listingCard(l) {
   const rating = ratingOf(l);
+  const cs = citiesOf(l);
   return `<div class="listing-card ${l.ad ? 'ad' : ''}">
     ${l.ad ? '<span class="ad-badge">РЕКЛАМА</span>' : ''}
     <div class="card-top"><div class="logo-box" style="background:${esc(l.color)}">${esc(l.logoText || l.name.slice(0, 2).toUpperCase())}</div>
@@ -239,7 +243,7 @@ function listingCard(l) {
       <div style="margin-top:4px">${stars(rating, l.reviews.length)}</div></div></div>
     <div class="card-tagline">${esc(l.tagline)}</div>
     <div class="tags">${(l.tags || []).slice(0, 3).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-    <div class="location">${icon('pin')} ${esc(l.city)}</div>
+    <div class="location">${icon('pin')} ${esc(cs[0] || '—')}${cs.length > 1 ? ` + ещё ${cs.length - 1}` : ''}</div>
     <div class="card-foot"><button class="btn btn-ghost btn-sm" data-action="navigate" data-page="listing" data-id="${l.id}">Подробнее</button>
     ${l.website ? `<button class="btn btn-primary btn-sm" data-action="visit" data-id="${l.id}">${icon('external')} На сайт</button>` : ''}</div>
   </div>`;
@@ -292,8 +296,8 @@ function viewCategory(id) {
   const f = findCategory(id);
   if (!f || !f.cat) return viewHome();
   let list = state.listings.filter(l => l.category === id);
-  const cities = [...new Set(list.map(l => l.city))].sort();
-  if (state.ui.city) list = list.filter(l => l.city === state.ui.city);
+  const cities = [...new Set(list.flatMap(citiesOf))].sort((a, b) => a.localeCompare(b, 'ru'));
+  if (state.ui.city) list = list.filter(l => citiesOf(l).includes(state.ui.city));
   list.sort((a, b) => {
     if (state.ui.sort === 'rating') return ratingOf(b) - ratingOf(a) || b.clicks - a.clicks;
     if (state.ui.sort === 'clicks') return b.clicks - a.clicks;
@@ -332,7 +336,7 @@ function viewListing(id) {
     <div class="detail-layout"><div>
       <div class="card"><div class="detail-header"><div class="detail-logo" style="background:${esc(l.color)}">${esc(l.logoText || l.name.slice(0, 2).toUpperCase())}</div>
         <div style="flex:1"><h1>${esc(l.name)} ${l.verified ? `<span class="verified" style="font-size:12px">${icon('check')} Проверено</span>` : ''}</h1>
-          <div class="detail-meta"><span class="meta-item">${icon('star')} ${rating ? rating.toFixed(1).replace('.', ',') + ' из 5' : 'Нет оценок'} · ${l.reviews.length} отзывов</span><span class="meta-item">${icon('pin')} ${esc(l.city)}, ${esc(l.address)}</span><span class="meta-item">${icon('chart')} ${fmt(l.clicks)} переходов</span></div>
+          <div class="detail-meta"><span class="meta-item">${icon('star')} ${rating ? rating.toFixed(1).replace('.', ',') + ' из 5' : 'Нет оценок'} · ${l.reviews.length} отзывов</span><span class="meta-item">${icon('pin')} ${esc(citiesOf(l).join(', '))}, ${esc(l.address)}</span><span class="meta-item">${icon('chart')} ${fmt(l.clicks)} переходов</span></div>
         </div>${l.ad ? '<span class="ad-badge" style="position:static">РЕКЛАМА</span>' : ''}</div>
         <div class="detail-actions"><button class="btn btn-primary" data-action="visit" data-id="${l.id}">${icon('external')} Перейти на сайт компании</button><button class="btn btn-ghost" data-action="call" data-id="${l.id}">${icon('phone')} Позвонить</button></div>
         <div class="detail-section"><h3>О компании</h3><p>${esc(l.description)}</p></div>
@@ -351,7 +355,7 @@ function viewListing(id) {
       <div class="card side-card"><div class="card-title" style="margin-bottom:10px">Контакты</div>
         <div class="contact-line">${icon('phone')}<div><div class="lb">Телефон</div><a href="tel:${esc(l.phone.replace(/[^\d+]/g, ''))}">${esc(l.phone)}</a></div></div>
         <div class="contact-line">${icon('globe')}<div><div class="lb">Сайт</div><button data-action="visit" data-id="${l.id}">${esc(l.website.replace(/^https?:\/\//, ''))}</button></div></div>
-        <div class="contact-line">${icon('pin')}<div><div class="lb">Адрес</div>${esc(l.city)}, ${esc(l.address)}</div></div>
+        <div class="contact-line">${icon('pin')}<div><div class="lb">Адрес</div>${esc(citiesOf(l).join(', '))}, ${esc(l.address)}</div></div>
         <div class="contact-line">${icon('clock')}<div><div class="lb">Режим работы</div>Ежедневно, 09:00–21:00</div></div>
         <button class="btn btn-primary" style="width:100%;margin-top:14px" data-action="visit" data-id="${l.id}">Перейти на сайт ${icon('external')}</button>
       </div>
@@ -360,30 +364,17 @@ function viewListing(id) {
 }
 function viewSearch() {
   const q = state.ui.query.toLowerCase().trim();
-  const list = state.listings.filter(l => [l.name, l.tagline, l.description, categoryName(l.category), l.city, ...(l.tags || []), ...(l.services || []).map(s => s.name)].join(' ').toLowerCase().includes(q));
+  const list = state.listings.filter(l => [l.name, l.tagline, l.description, categoryName(l.category), ...citiesOf(l), ...(l.tags || []), ...(l.services || []).map(s => s.name)].join(' ').toLowerCase().includes(q));
   return `<div class="wrap">${crumbs([{ label: 'Главная', page: 'home' }, { label: 'Поиск' }])}
     <div class="section-head"><div><h2>${state.ui.query ? 'Результаты поиска' : 'Все компании'}</h2><p>${state.ui.query ? `По запросу «${esc(state.ui.query)}» найдено: ${list.length}` : `${list.length} компаний в каталоге`}</p></div><div class="spacer"></div><form class="header-search" style="max-width:320px" id="header-search-form">${icon('search')}<input id="header-search-input" value="${esc(state.ui.query)}"></form></div>
     ${list.length ? `<div class="list-grid">${list.map(listingCard).join('')}</div>` : '<div class="card empty"><strong>Ничего не найдено</strong>Попробуйте другой запрос или посмотрите категории.</div>'}
   </div>`;
 }
-function viewCities() {
-  const cities = cityList();
-  const tiles = cities.map(c => {
-    const n = state.listings.filter(l => l.city === c).length;
-    return `<button class="cat-tile" data-action="navigate" data-page="city" data-id="${esc(c)}"><span class="cat-icon" style="background:var(--accent-soft);color:var(--accent)">${icon('pin')}</span><span style="min-width:0"><span class="nm">${esc(c)}</span><span class="cnt">${n} компаний</span></span></button>`;
-  }).join('');
-  return `<div class="wrap">${crumbs([{ label: 'Главная', page: 'home' }, { label: 'Города' }])}
-    <div class="section-head"><div><h2>Поиск по городам</h2><p>Выберите город — покажем все компании и рекламные объявления в нём</p></div></div>
-    <div class="card" style="margin-bottom:18px"><form id="city-search-form" class="header-search" style="max-width:460px">${icon('pin')}<input list="city-list" name="city" placeholder="Введите город: Москва, Казань..." required><button class="btn btn-primary btn-sm" type="submit">Найти</button></form>${cityDatalist()}
-      <div class="tags" style="margin:12px 0 0">${cities.slice(0, 6).map(c => `<button class="tag" data-action="navigate" data-page="city" data-id="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>
-    <div class="cat-grid">${tiles}</div>
-  </div>`;
-}
 function viewCity(city) {
-  let list = state.listings.filter(l => l.city === city);
+  let list = state.listings.filter(l => citiesOf(l).includes(city));
   const cats = [...new Set(list.map(l => l.category))];
   if (state.ui.cityCat) list = list.filter(l => l.category === state.ui.cityCat);
-  return `<div class="wrap">${crumbs([{ label: 'Главная', page: 'home' }, { label: 'Города', page: 'cities' }, { label: city }])}
+  return `<div class="wrap">${crumbs([{ label: 'Главная', page: 'home' }, { label: city }])}
     <div class="section-head"><div><h2>Компании в городе ${esc(city)}</h2><p>${list.length} объявлений${state.ui.cityCat ? ' · ' + esc(categoryName(state.ui.cityCat)) : ''}</p></div><div class="spacer"></div><button class="btn btn-primary btn-sm" data-action="navigate" data-page="add">${icon('plus')} Разместить рекламу</button></div>
     <div class="filter-bar"><button class="chip ${!state.ui.cityCat ? 'active' : ''}" data-action="city-filter" data-cat="">Все категории</button>${cats.map(id => `<button class="chip ${state.ui.cityCat === id ? 'active' : ''}" data-action="city-filter" data-cat="${id}">${esc(categoryName(id))}</button>`).join('')}</div>
     ${list.length ? `<div class="list-grid">${list.map(listingCard).join('')}</div>` : '<div class="card empty"><strong>В этом городе пока нет объявлений</strong>Разместите свою рекламу — она появится здесь.</div>'}
@@ -398,7 +389,10 @@ function viewAdd() {
       <div class="field"><label>Название <span class="req">*</span></label><input name="name" required placeholder="Например, Мега быстрая доставка"></div>
       <div class="field"><label>Категория <span class="req">*</span></label><select name="category">${categorySelect('appliances')}</select></div>
       <div class="field"><label>Тип</label><select name="type"><option value="service">Услуги (визитка)</option><option value="store">Магазин</option></select></div>
-      <div class="field"><label>Город</label><input name="city" value="Москва" required></div>
+      <div class="field full"><label>Города (можно выбрать несколько)</label>
+        <div class="checks">${cityList().map(c => `<label class="check"><input type="checkbox" name="cities" value="${esc(c)}">${esc(c)}</label>`).join('')}</div>
+        <input name="newCities" list="city-list" style="margin-top:9px" placeholder="Другие города через запятую (например, Новосибирск, Сочи)">${cityDatalist()}
+        <span class="hint">Компания будет показана во всех выбранных городах</span></div>
       <div class="field full"><label>Краткий слоган</label><input name="tagline" placeholder="Что вы предлагаете клиенту"></div>
       <div class="field full"><label>Описание</label><textarea name="description" placeholder="Расскажите о компании, преимуществах, гарантиях"></textarea></div>
       <div class="field"><label>Телефон</label><input name="phone" placeholder="+7 999 123-45-67"></div>
@@ -442,7 +436,7 @@ function profitBlock() {
 }
 
 function viewAdmin() {
-  const rows = state.listings.map(l => `<tr><td><div class="t-strong">${esc(l.name)}</div><div class="card-hint">${esc(l.city)}</div></td>
+  const rows = state.listings.map(l => `<tr><td><div class="t-strong">${esc(l.name)}</div><div class="card-hint">${esc(citiesOf(l).join(', '))}</div></td>
     <td>${esc(categoryName(l.category))}</td><td>${l.type === 'store' ? 'Магазин' : 'Услуги'}</td>
     <td><span class="pill ${l.source}">${l.source === 'admin' ? 'Добавлено нами' : 'Сама компания'}</span></td>
     <td>${l.ad ? '<span class="pill ad">Реклама</span>' : '—'}</td><td>${ratingOf(l) ? ratingOf(l).toFixed(1) : '—'}</td>
@@ -478,7 +472,7 @@ function openAdminModal(id) {
     <div class="field"><label>Кто добавил</label><select name="source"><option value="admin" ${!l || l.source === 'admin' ? 'selected' : ''}>Администрация</option><option value="self" ${l && l.source === 'self' ? 'selected' : ''}>Сама компания</option></select></div>
     <div class="field full"><label>Слоган</label><input name="tagline" value="${v('tagline')}"></div>
     <div class="field full"><label>Описание</label><textarea name="description">${v('description')}</textarea></div>
-    <div class="field"><label>Город</label><input name="city" value="${v('city', 'Москва')}"></div>
+    <div class="field"><label>Города (через запятую)</label><input name="cities" list="city-list" value="${esc(l ? citiesOf(l).join(', ') : 'Москва')}">${cityDatalist()}</div>
     <div class="field"><label>Адрес</label><input name="address" value="${v('address')}"></div>
     <div class="field"><label>Телефон</label><input name="phone" value="${v('phone')}"></div>
     <div class="field"><label>Сайт</label><input name="website" value="${v('website')}"></div>
@@ -525,7 +519,7 @@ function render() {
   renderHeader();
   const views = {
     home: viewHome, parent: viewParent, category: viewCategory, listing: viewListing,
-    search: viewSearch, cities: viewCities, city: viewCity, add: viewAdd, admin: viewAdmin
+    search: viewSearch, city: viewCity, add: viewAdd, admin: viewAdmin
   };
   const content = document.getElementById('content');
   content.innerHTML = (views[state.ui.page] || viewHome)(state.ui.id);
@@ -610,11 +604,14 @@ document.addEventListener('submit', e => {
   if (f.id === 'add-form') {
     e.preventDefault();
     const fd = new FormData(f);
+    const extraCities = String(fd.get('newCities') || '').split(',').map(x => x.trim()).filter(Boolean);
+    const cities = [...new Set([...fd.getAll('cities'), ...extraCities])];
+    if (!cities.length) { toast('Выберите хотя бы один город', 'error'); return; }
     const l = {
       id: uid(), name: String(fd.get('name')).trim(), category: String(fd.get('category')),
       type: String(fd.get('type')), source: 'self', ad: fd.get('ad') === 'on', verified: false,
       tagline: String(fd.get('tagline') || '').trim(), description: String(fd.get('description') || '').trim(),
-      city: String(fd.get('city') || '').trim(), address: String(fd.get('address') || '').trim(),
+      cities, city: cities[0], address: String(fd.get('address') || '').trim(),
       phone: String(fd.get('phone') || '').trim(), website: String(fd.get('website') || '').trim(),
       tags: String(fd.get('tags') || '').split(',').map(x => x.trim()).filter(Boolean),
       color: '#7c5cff', logoText: String(fd.get('name')).trim().slice(0, 2).toUpperCase(),
@@ -665,11 +662,12 @@ document.addEventListener('submit', e => {
     e.preventDefault();
     const fd = new FormData(f);
     const id = f.dataset.id;
+    const cities = [...new Set(String(fd.get('cities') || '').split(',').map(x => x.trim()).filter(Boolean))];
     const obj = {
       name: String(fd.get('name')).trim(), category: String(fd.get('category')),
       type: String(fd.get('type')), source: String(fd.get('source')),
       tagline: String(fd.get('tagline') || '').trim(), description: String(fd.get('description') || '').trim(),
-      city: String(fd.get('city') || '').trim(), address: String(fd.get('address') || '').trim(),
+      cities, city: cities[0] || '', address: String(fd.get('address') || '').trim(),
       phone: String(fd.get('phone') || '').trim(), website: String(fd.get('website') || '').trim(),
       tags: String(fd.get('tags') || '').split(',').map(x => x.trim()).filter(Boolean),
       ad: fd.get('ad') === 'on', verified: fd.get('verified') === 'on',
