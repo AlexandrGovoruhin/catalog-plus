@@ -232,12 +232,42 @@ function renderFooter() {
 }
 
 /* ===== Карточка компании ===== */
+function logoMark(l) {
+  return l.logo ? `<img class="logo-img" src="${esc(l.logo)}" alt="${esc(l.name)}">` : esc(l.logoText || l.name.slice(0, 2).toUpperCase());
+}
+function handleLogoUpload(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { toast('Выберите файл изображения', 'error'); return; }
+  if (file.size > 5 * 1024 * 1024) { toast('Максимальный размер логотипа — 5 МБ', 'error'); return; }
+  const form = input.closest('form');
+  const hidden = form.querySelector('[name="logo"]');
+  const preview = form.querySelector('.logo-preview');
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = 300; canvas.height = 300;
+      canvas.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 300, 300);
+      const data = canvas.toDataURL('image/jpeg', 0.85);
+      hidden.value = data;
+      preview.innerHTML = `<img class="logo-img" src="${data}" alt="Превью логотипа">`;
+    };
+    img.onerror = () => toast('Не удалось прочитать изображение', 'error');
+    img.src = reader.result;
+  };
+  reader.onerror = () => toast('Не удалось прочитать файл', 'error');
+  reader.readAsDataURL(file);
+}
+
 function listingCard(l) {
   const rating = ratingOf(l);
   const cs = citiesOf(l);
   return `<div class="listing-card ${l.ad ? 'ad' : ''}">
     ${l.ad ? '<span class="ad-badge">РЕКЛАМА</span>' : ''}
-    <div class="card-top"><div class="logo-box" style="background:${esc(l.color)}">${esc(l.logoText || l.name.slice(0, 2).toUpperCase())}</div>
+    <div class="card-top"><div class="logo-box" style="background:${esc(l.color)}">${logoMark(l)}</div>
       <div><button class="card-name" data-action="navigate" data-page="listing" data-id="${l.id}">${esc(l.name)}</button>
       <div class="card-sub">${esc(categoryName(l.category))}${l.verified ? ` <span class="verified">${icon('check')}Проверено</span>` : ''}</div>
       <div style="margin-top:4px">${stars(rating, l.reviews.length)}</div></div></div>
@@ -334,7 +364,7 @@ function viewListing(id) {
   const reviews = l.reviews.map(x => `<div class="review"><div class="review-head"><span class="review-avatar">${esc(x.author.slice(0, 1))}</span><div style="flex:1"><div class="who">${esc(x.author)}</div><div class="date">${esc(x.date)}</div></div><span class="stars">${'★'.repeat(x.rating)}${'☆'.repeat(5 - x.rating)}</span></div><p>${esc(x.text)}</p></div>`).join('');
   return `<div class="wrap">${crumbs([{ label: 'Главная', page: 'home' }, { label: f.parent.name, page: 'parent', id: f.parent.id }, { label: f.cat.name, page: 'category', id: f.cat.id }, { label: l.name }])}
     <div class="detail-layout"><div>
-      <div class="card"><div class="detail-header"><div class="detail-logo" style="background:${esc(l.color)}">${esc(l.logoText || l.name.slice(0, 2).toUpperCase())}</div>
+      <div class="card"><div class="detail-header"><div class="detail-logo" style="background:${esc(l.color)}">${logoMark(l)}</div>
         <div style="flex:1"><h1>${esc(l.name)} ${l.verified ? `<span class="verified" style="font-size:12px">${icon('check')} Проверено</span>` : ''}</h1>
           <div class="detail-meta"><span class="meta-item">${icon('star')} ${rating ? rating.toFixed(1).replace('.', ',') + ' из 5' : 'Нет оценок'} · ${l.reviews.length} отзывов</span><span class="meta-item">${icon('pin')} ${esc(citiesOf(l).join(', '))}, ${esc(l.address)}</span><span class="meta-item">${icon('chart')} ${fmt(l.clicks)} переходов</span></div>
         </div>${l.ad ? '<span class="ad-badge" style="position:static">РЕКЛАМА</span>' : ''}</div>
@@ -359,7 +389,7 @@ function viewListing(id) {
         <div class="contact-line">${icon('clock')}<div><div class="lb">Режим работы</div>Ежедневно, 09:00–21:00</div></div>
         <button class="btn btn-primary" style="width:100%;margin-top:14px" data-action="visit" data-id="${l.id}">Перейти на сайт ${icon('external')}</button>
       </div>
-      <div class="card side-card"><div class="card-title" style="margin-bottom:10px">Похожие компании</div><div class="mini-list">${similar.map(s => `<button class="mini-item" data-action="navigate" data-page="listing" data-id="${s.id}"><span class="logo-box" style="background:${esc(s.color)}">${esc(s.logoText || s.name.slice(0, 2).toUpperCase())}</span><span>${esc(s.name)}<br><span class="card-hint">${stars(ratingOf(s), s.reviews.length)}</span></span></button>`).join('') || '<span class="card-hint">Пока нет других компаний в категории.</span>'}</div></div>
+      <div class="card side-card"><div class="card-title" style="margin-bottom:10px">Похожие компании</div><div class="mini-list">${similar.map(s => `<button class="mini-item" data-action="navigate" data-page="listing" data-id="${s.id}"><span class="logo-box" style="background:${esc(s.color)}">${logoMark(s)}</span><span>${esc(s.name)}<br><span class="card-hint">${stars(ratingOf(s), s.reviews.length)}</span></span></button>`).join('') || '<span class="card-hint">Пока нет других компаний в категории.</span>'}</div></div>
     </div></div></div>`;
 }
 function viewSearch() {
@@ -387,6 +417,9 @@ function viewAdd() {
     <div class="form-layout"><div class="card"><form id="add-form" class="form-grid">
       <div class="form-section">О компании</div>
       <div class="field"><label>Название <span class="req">*</span></label><input name="name" required placeholder="Например, Мега быстрая доставка"></div>
+      <div class="field full"><label>Логотип компании</label>
+        <div class="logo-upload"><div class="logo-preview">Без логотипа — покажем буквы</div><input type="file" accept="image/*" data-logo-input><input type="hidden" name="logo" value=""></div>
+        <span class="hint">JPG/PNG до 5 МБ — автоматически обрежется до квадрата</span></div>
       <div class="field"><label>Категория <span class="req">*</span></label><select name="category">${categorySelect('appliances')}</select></div>
       <div class="field"><label>Тип</label><select name="type"><option value="service">Услуги (визитка)</option><option value="store">Магазин</option></select></div>
       <div class="field full"><label>Города (можно выбрать несколько)</label>
@@ -467,6 +500,9 @@ function openAdminModal(id) {
   const v = (k, d = '') => esc(l ? l[k] : d);
   const body = `<form id="admin-form" data-id="${l ? l.id : ''}"><div class="form-grid">
     <div class="field"><label>Название *</label><input name="name" required value="${v('name')}"></div>
+    <div class="field full"><label>Логотип компании</label>
+      <div class="logo-upload"><div class="logo-preview">${l && l.logo ? `<img class="logo-img" src="${esc(l.logo)}" alt="Логотип">` : 'Без логотипа — покажем буквы'}</div><input type="file" accept="image/*" data-logo-input><input type="hidden" name="logo" value="${esc(l ? l.logo : '')}"></div>
+      <span class="hint">JPG/PNG до 5 МБ — автоматически обрежется до квадрата</span></div>
     <div class="field"><label>Категория *</label><select name="category">${categorySelect(l ? l.category : 'delivery')}</select></div>
     <div class="field"><label>Тип</label><select name="type"><option value="service" ${l && l.type === 'service' ? 'selected' : ''}>Услуги</option><option value="store" ${l && l.type === 'store' ? 'selected' : ''}>Магазин</option></select></div>
     <div class="field"><label>Кто добавил</label><select name="source"><option value="admin" ${!l || l.source === 'admin' ? 'selected' : ''}>Администрация</option><option value="self" ${l && l.source === 'self' ? 'selected' : ''}>Сама компания</option></select></div>
@@ -615,7 +651,7 @@ document.addEventListener('submit', e => {
       phone: String(fd.get('phone') || '').trim(), website: String(fd.get('website') || '').trim(),
       tags: String(fd.get('tags') || '').split(',').map(x => x.trim()).filter(Boolean),
       color: '#7c5cff', logoText: String(fd.get('name')).trim().slice(0, 2).toUpperCase(),
-      tariff: String(fd.get('tariff') || 'base'), spent: 0, calls: 0,
+      logo: String(fd.get('logo') || ''), tariff: String(fd.get('tariff') || 'base'), spent: 0, calls: 0,
       clicks: 0, reviews: [], services: parseLines(fd.get('services'), 3), productRatings: [], stats: null
     };
     state.listings.unshift(l); saveState();
@@ -666,6 +702,7 @@ document.addEventListener('submit', e => {
     const obj = {
       name: String(fd.get('name')).trim(), category: String(fd.get('category')),
       type: String(fd.get('type')), source: String(fd.get('source')),
+      logo: String(fd.get('logo') || ''),
       tagline: String(fd.get('tagline') || '').trim(), description: String(fd.get('description') || '').trim(),
       cities, city: cities[0] || '', address: String(fd.get('address') || '').trim(),
       phone: String(fd.get('phone') || '').trim(), website: String(fd.get('website') || '').trim(),
@@ -687,6 +724,7 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('change', e => {
+  if (e.target.matches('input[data-logo-input]')) { handleLogoUpload(e.target); return; }
   if (e.target.id === 'city-filter') { state.ui.city = e.target.value; render(); }
   if (e.target.name === 'channel' && e.target.closest('#send-quote-form')) {
     const c = CHANNELS.find(x => x.id === e.target.value) || CHANNELS[0];
