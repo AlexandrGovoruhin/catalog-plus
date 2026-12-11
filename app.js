@@ -174,11 +174,8 @@ function loadState() {
 function saveState() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
 let state = loadState();
 let pendingConfirm = null;
-let isAdmin = false;
-try { isAdmin = sessionStorage.getItem('catalog_plus_admin') === '1'; } catch (e) {}
 
 function go(page, id) {
-  if (page === 'admin' && !isAdmin) { openAdminLogin(); return; }
   state.ui.page = page;
   state.ui.id = id || null;
   state.ui.query = '';
@@ -196,14 +193,6 @@ function openModal({ title, body, footer, small = false }) {
   document.getElementById('modal-root').innerHTML = `<div class="modal-overlay" data-action="close-overlay"><div class="modal ${small ? 'small' : ''}"><div class="modal-head"><h3>${esc(title)}</h3><button class="modal-close" data-action="close-modal">${icon('x')}</button></div><div class="modal-body">${body}</div>${footer ? `<div class="modal-foot">${footer}</div>` : ''}</div></div>`;
 }
 function closeModal() { document.getElementById('modal-root').innerHTML = ''; pendingConfirm = null; }
-function openAdminLogin() {
-  openModal({
-    title: 'Вход в админ панель', small: true,
-    body: `<p class="card-hint">Панель доступна только администраторам каталога. В демо используйте пароль <b>admin123</b>.</p>
-      <form id="admin-login-form" class="form-grid" style="margin-top:12px"><div class="field full"><label>Пароль</label><input name="password" type="password" required placeholder="Введите пароль"></div></form>`,
-    footer: `<button class="btn btn-ghost" data-action="close-modal">Отмена</button><button type="submit" form="admin-login-form" class="btn btn-primary">${icon('check')} Войти</button>`
-  });
-}
 function confirmAction(title, text, label, fn) {
   pendingConfirm = fn;
   openModal({ title, small: true, body: `<p style="color:var(--muted)">${esc(text)}</p>`, footer: `<button class="btn btn-ghost" data-action="close-modal">Отмена</button><button class="btn btn-danger" data-action="confirm">${esc(label)}</button>` });
@@ -222,13 +211,13 @@ function renderHeader() {
     </nav>
     <form class="header-search" id="header-search-form">${icon('search')}<input id="header-search-input" placeholder="Поиск компаний и услуг..." value="${esc(state.ui.query)}"></form>
     <div class="header-actions">
-      ${isAdmin ? `<button class="btn btn-ghost btn-sm admin-link" data-action="navigate" data-page="admin">Админ панель</button><button class="icon-btn" data-action="admin-logout" title="Выйти из админ панели">${icon('x')}</button>` : `<button class="btn btn-ghost btn-sm admin-link" data-action="admin-login">Вход</button>`}
+      <button class="btn btn-ghost btn-sm admin-link" data-action="navigate" data-page="admin">Админ панель</button>
       <button class="icon-btn" data-action="theme" title="Сменить тему">${icon(state.ui.theme === 'dark' ? 'sun' : 'moon')}</button>
       <button class="btn btn-primary btn-sm" data-action="navigate" data-page="add">${icon('plus')}<span>Добавить</span></button>
     </div></div>`;
 }
 function renderFooter() {
-  document.getElementById('site-footer').innerHTML = `<div class="wrap footer-inner"><span>© 2026 Каталог+ — компании, магазины и услуги</span><div class="footer-links"><button data-action="navigate" data-page="home">Главная</button><button data-action="navigate" data-page="add">Реклама на сайте</button>${isAdmin ? '<button data-action="navigate" data-page="admin">Админ панель</button>' : '<button data-action="admin-login">Вход для админа</button>'}</div></div>`;
+  document.getElementById('site-footer').innerHTML = `<div class="wrap footer-inner"><span>© 2026 Каталог+ — компании, магазины и услуги</span><div class="footer-links"><button data-action="navigate" data-page="home">Главная</button><button data-action="navigate" data-page="add">Реклама на сайте</button><button data-action="navigate" data-page="admin">Админ панель</button></div></div>`;
 }
 
 /* ===== Карточка компании ===== */
@@ -549,12 +538,6 @@ document.addEventListener('click', e => {
       break;
     }
     case 'profit-mode': state.ui.profitMode = el.dataset.mode; saveState(); render(); break;
-    case 'admin-login': openAdminLogin(); break;
-    case 'admin-logout':
-      isAdmin = false;
-      try { sessionStorage.removeItem('catalog_plus_admin'); } catch (e) {}
-      go('home'); toast('Вы вышли из админ панели');
-      break;
     case 'admin-add': openAdminModal(null); break;
     case 'admin-edit': openAdminModal(el.dataset.id); break;
     case 'toggle-ad': {
@@ -580,14 +563,6 @@ document.addEventListener('submit', e => {
     state.ui.query = input.value.trim();
     if (!state.ui.query) { toast('Введите запрос', 'error'); return; }
     go('search');
-  }
-  if (f.id === 'admin-login-form') {
-    e.preventDefault();
-    const pw = String(new FormData(f).get('password') || '');
-    if (pw !== 'admin123') { toast('Неверный пароль', 'error'); return; }
-    isAdmin = true;
-    try { sessionStorage.setItem('catalog_plus_admin', '1'); } catch (e) {}
-    closeModal(); render(); toast('Вы вошли как администратор');
   }
   if (f.id === 'add-form') {
     e.preventDefault();
