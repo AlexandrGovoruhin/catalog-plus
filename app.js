@@ -52,7 +52,8 @@ const ICONS = {
   megaphone: '<path d="M3 11v2a1 1 0 0 0 1 1h2l3 5V6L6 11H4a1 1 0 0 0-1 1Z"/><path d="M14 8.5a5 5 0 0 1 0 7M17.5 5.5a9 9 0 0 1 0 13"/>',
   chart: '<path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-  filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/>'
+  filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/>',
+  compare: '<circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v6a4 4 0 0 0 4 4h6M18 16v-6a4 4 0 0 0-4-4H8"/>'
 };
 function icon(n) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ICONS.info}</svg>`; }
 
@@ -159,6 +160,7 @@ function seedState() {
     charges: seedCharges(listings),
     pricing: defaultPricing(),
     sends: [],
+    compareIds: [],
     ui: { page: 'home', id: null, query: '', sort: 'rating', city: '', cityCat: '', theme: 'light', profitMode: 'day' }
   };
 }
@@ -170,6 +172,7 @@ function loadState() {
       s.ui = Object.assign({ page: 'home', id: null, query: '', sort: 'rating', city: '', cityCat: '', theme: 'light', profitMode: 'day' }, s.ui || {});
       s.pricing = Object.assign(defaultPricing(), s.pricing || {});
       if (!Array.isArray(s.sends)) s.sends = [];
+      if (!Array.isArray(s.compareIds)) s.compareIds = [];
       if (!Array.isArray(s.charges)) s.charges = [];
       if (!s.charges.length && s.listings.every(l => !l.spent)) {
         applySeedSpent(s.listings);
@@ -206,8 +209,8 @@ function toast(msg, type = 'ok') {
   document.getElementById('toast-root').appendChild(el);
   setTimeout(() => el.remove(), 3200);
 }
-function openModal({ title, body, footer, small = false }) {
-  document.getElementById('modal-root').innerHTML = `<div class="modal-overlay" data-action="close-overlay"><div class="modal ${small ? 'small' : ''}"><div class="modal-head"><h3>${esc(title)}</h3><button class="modal-close" data-action="close-modal">${icon('x')}</button></div><div class="modal-body">${body}</div>${footer ? `<div class="modal-foot">${footer}</div>` : ''}</div></div>`;
+function openModal({ title, body, footer, small = false, wide = false }) {
+  document.getElementById('modal-root').innerHTML = `<div class="modal-overlay" data-action="close-overlay"><div class="modal ${small ? 'small' : ''} ${wide ? 'wide' : ''}"><div class="modal-head"><h3>${esc(title)}</h3><button class="modal-close" data-action="close-modal">${icon('x')}</button></div><div class="modal-body">${body}</div>${footer ? `<div class="modal-foot">${footer}</div>` : ''}</div></div>`;
 }
 function closeModal() { document.getElementById('modal-root').innerHTML = ''; pendingConfirm = null; }
 function confirmAction(title, text, label, fn) {
@@ -268,6 +271,41 @@ function handleLogoUpload(input) {
   reader.readAsDataURL(file);
 }
 
+function isCompared(id) { return state.compareIds.includes(id); }
+function compareItems() { return state.compareIds.map(id => state.listings.find(l => l.id === id)).filter(Boolean); }
+function renderCompareBar() {
+  const root = document.getElementById('compare-root');
+  if (!root) return;
+  const items = compareItems();
+  if (!items.length) { root.innerHTML = ''; return; }
+  root.innerHTML = `<div class="compare-bar"><div class="compare-items">${items.map(l => `<div class="compare-chip"><span class="logo-box" style="background:${esc(l.color)}">${logoMark(l)}</span><span>${esc(l.name)}</span><button data-action="compare-remove" data-id="${l.id}" title="Убрать">${icon('x')}</button></div>`).join('')}<span class="card-hint">${items.length < 4 ? `Можно добавить ещё ${4 - items.length}` : 'Максимум 4 компании'}</span></div>
+    <button class="btn btn-ghost btn-sm" data-action="compare-clear">Очистить</button>
+    <button class="btn btn-primary btn-sm" data-action="compare-open" ${items.length < 2 ? 'disabled' : ''}>${icon('compare')} Сравнить (${items.length})</button></div>`;
+}
+function openCompareModal() {
+  const items = compareItems();
+  if (items.length < 2) { toast('Выберите хотя бы две компании', 'error'); return; }
+  const rows = [
+    ['Категория', l => categoryName(l.category)],
+    ['Тип', l => l.type === 'store' ? 'Магазин' : 'Услуги'],
+    ['Рейтинг', l => ratingOf(l) ? ratingOf(l).toFixed(1).replace('.', ',') + ' / 5' : 'Нет оценок'],
+    ['Отзывов', l => l.reviews.length],
+    ['Города', l => citiesOf(l).join(', ')],
+    ['Телефон', l => l.phone || '—'],
+    ['Сайт', l => l.website ? l.website.replace(/^https?:\/\//, '') : '—'],
+    ['Размещение', l => l.ad ? 'Рекламное объявление' : 'Обычная карточка'],
+    ['Кто добавил', l => l.source === 'admin' ? 'Администрация' : 'Сама компания'],
+    ['Переходов', l => fmt(l.clicks)],
+    ['Услуг / товаров', l => l.type === 'service' ? (l.services || []).length + ' услуг' : (l.stats ? fmt(l.stats.products) + ' товаров' : '—')],
+    ['Цены услуг', l => (l.services || []).map(s => s.name + ' ' + s.price).join('; ') || '—'],
+    ['Средняя оценка товаров', l => l.productRatings && l.productRatings.length ? (l.productRatings.reduce((a, x) => a + Number(x.rating), 0) / l.productRatings.length).toFixed(1).replace('.', ',') : '—'],
+    ['Теги', l => (l.tags || []).join(', ') || '—']
+  ];
+  const body = `<div class="table-scroll"><table class="compare-table"><thead><tr><th>Параметр</th>${items.map(l => `<th><div class="compare-head"><span class="logo-box" style="background:${esc(l.color)}">${logoMark(l)}</span><b>${esc(l.name)}</b></div></th>`).join('')}</tr></thead>
+    <tbody>${rows.map(([label, fn]) => `<tr><td class="t-strong">${label}</td>${items.map(l => `<td>${esc(fn(l))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  openModal({ title: 'Сравнение компаний', body, wide: true, footer: `<button class="btn btn-ghost" data-action="close-modal">Закрыть</button>` });
+}
+
 function listingCard(l) {
   const rating = ratingOf(l);
   const cs = citiesOf(l);
@@ -281,7 +319,8 @@ function listingCard(l) {
     <div class="tags">${(l.tags || []).slice(0, 3).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
     <div class="location">${icon('pin')} ${esc(cs[0] || '—')}${cs.length > 1 ? ` + ещё ${cs.length - 1}` : ''}</div>
     <div class="card-foot"><button class="btn btn-ghost btn-sm" data-action="navigate" data-page="listing" data-id="${l.id}">Подробнее</button>
-    ${l.website ? `<button class="btn btn-primary btn-sm" data-action="visit" data-id="${l.id}">${icon('external')} На сайт</button>` : ''}</div>
+    ${l.website ? `<button class="btn btn-primary btn-sm" data-action="visit" data-id="${l.id}">${icon('external')} На сайт</button>` : ''}
+    <button class="btn btn-ghost btn-sm compare-btn ${isCompared(l.id) ? 'on' : ''}" data-action="compare-toggle" data-id="${l.id}" title="${isCompared(l.id) ? 'Убрать из сравнения' : 'Добавить к сравнению'}">${icon('compare')}</button></div>
   </div>`;
 }
 function catTile(c) {
@@ -374,7 +413,7 @@ function viewListing(id) {
         <div style="flex:1"><h1>${esc(l.name)} ${l.verified ? `<span class="verified" style="font-size:12px">${icon('check')} Проверено</span>` : ''}</h1>
           <div class="detail-meta"><span class="meta-item">${icon('star')} ${rating ? rating.toFixed(1).replace('.', ',') + ' из 5' : 'Нет оценок'} · ${l.reviews.length} отзывов</span><span class="meta-item">${icon('pin')} ${esc(citiesOf(l).join(', '))}, ${esc(l.address)}</span><span class="meta-item">${icon('chart')} ${fmt(l.clicks)} переходов</span></div>
         </div>${l.ad ? '<span class="ad-badge" style="position:static">РЕКЛАМА</span>' : ''}</div>
-        <div class="detail-actions"><button class="btn btn-primary" data-action="visit" data-id="${l.id}">${icon('external')} Перейти на сайт компании</button><button class="btn btn-ghost" data-action="call" data-id="${l.id}">${icon('phone')} Позвонить</button></div>
+        <div class="detail-actions"><button class="btn btn-primary" data-action="visit" data-id="${l.id}">${icon('external')} Перейти на сайт компании</button><button class="btn btn-ghost" data-action="call" data-id="${l.id}">${icon('phone')} Позвонить</button><button class="btn btn-ghost ${isCompared(l.id) ? 'on' : ''}" data-action="compare-toggle" data-id="${l.id}">${icon('compare')} ${isCompared(l.id) ? 'В сравнении' : 'К сравнению'}</button></div>
         <div class="detail-section"><h3>О компании</h3><p>${esc(l.description)}</p></div>
         <div class="detail-section"><div class="tags">${(l.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>
         ${storeStats}${productRatings}${services}
@@ -566,6 +605,7 @@ function render() {
   const content = document.getElementById('content');
   content.innerHTML = (views[state.ui.page] || viewHome)(state.ui.id);
   renderFooter();
+  renderCompareBar();
 }
 
 /* ===== События ===== */
@@ -577,6 +617,19 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'navigate': closeModal(); go(el.dataset.page, el.dataset.id); break;
     case 'theme': state.ui.theme = state.ui.theme === 'dark' ? 'light' : 'dark'; saveState(); render(); break;
+    case 'compare-toggle': {
+      const id = el.dataset.id;
+      const idx = state.compareIds.indexOf(id);
+      if (idx >= 0) { state.compareIds.splice(idx, 1); }
+      else {
+        if (state.compareIds.length >= 4) { toast('Можно сравнить не более 4 компаний', 'error'); break; }
+        state.compareIds.push(id); toast('Компания добавлена к сравнению');
+      }
+      saveState(); render(); break;
+    }
+    case 'compare-remove': state.compareIds = state.compareIds.filter(x => x !== el.dataset.id); saveState(); render(); break;
+    case 'compare-clear': state.compareIds = []; saveState(); render(); break;
+    case 'compare-open': openCompareModal(); break;
     case 'tag-search': state.ui.query = el.dataset.q; go('search'); document.getElementById('header-search-input').value = el.dataset.q; break;
     case 'sort': state.ui.sort = el.dataset.sort; render(); break;
     case 'city-filter': state.ui.cityCat = el.dataset.cat; render(); break;

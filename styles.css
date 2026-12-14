@@ -278,6 +278,25 @@ tbody tr:hover { background: var(--surface-2); }
 .footer-inner { max-width: 1200px; margin: auto; padding: 0 24px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 11px; }
 .footer-links { display: flex; gap: 16px; }
 
+/* ===== Сравнение ===== */
+.modal.wide { max-width: 1040px; }
+.btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.compare-btn { flex: 0 0 auto; width: 36px; padding: 6px; }
+.compare-btn.on { color: #fff; background: var(--accent); border-color: var(--accent); }
+.compare-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(20,25,55,.2); padding: 10px 12px; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); flex-wrap: wrap; }
+.compare-items { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.compare-chip { display: flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 5px 7px; font-size: 11px; font-weight: 650; }
+.compare-chip .logo-box { width: 24px; height: 24px; border-radius: 6px; font-size: 9px; }
+.compare-chip button { color: var(--muted); display: flex; }
+.compare-chip button:hover { color: var(--red); }
+.compare-chip button svg { width: 13px; height: 13px; }
+.compare-table th:first-child, .compare-table td:first-child { min-width: 150px; background: var(--surface-2); }
+.compare-table th { min-width: 160px; vertical-align: top; }
+.compare-table td { white-space: normal; vertical-align: top; max-width: 240px; }
+.compare-head { display: flex; align-items: center; gap: 8px; }
+.compare-head .logo-box { width: 28px; height: 28px; border-radius: 7px; font-size: 9px; }
+
 /* ===== Responsive ===== */
 @media (max-width: 1050px) {
   .cat-grid { grid-template-columns: repeat(2, 1fr); }
